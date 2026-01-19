@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Pavement ESAL & SN Calculator</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 20px; max-width: 900px; }
+    h2 { margin-top: 30px; }
+    fieldset { margin-bottom: 20px; }
+    label { display: inline-block; width: 280px; }
+    input[type="number"] { width: 120px; }
+    select { width: 260px; }
+    textarea { width: 100%; height: 50px; }
+    .row { margin: 4px 0; }
+    .result { font-weight: bold; margin-top: 10px; }
+  </style>
+</head>
+<body>
+  <h1>Pavement ESAL & SN Calculator</h1>
+
+  <!-- 1. Vehicle AADT inputs -->
+  <fieldset>
+    <legend>1. Traffic Input (AADT by Vehicle Class)</legend>
+
+    <!--  AADT -->
+    <div class="row">
+      <label style="width:auto;">Bulk paste AADT values (7 numbers):</label>
+    </div>
+    <div class="row">
+      <textarea id="aadtBulk"
+        placeholder="Example: 50000 2000 300 150 100 80 60  (space/comma/tab separated)"></textarea>
+    </div>
+    <div class="row">
+      <button type="button" onclick="fillAADTFromText()">Fill AADT from pasted list</button>
+    </div>
+    <hr>
+
+    <div class="row">
+      <label>Class 1-2 Passenger cars & motorcycles:</label>
+      <input id="aadt1" type="number" step="1" value="0">
+    </div>
+    <div class="row">
+      <label>Class 3 Pick-up, Panel, Van:</label>
+      <input id="aadt2" type="number" step="1" value="0">
+    </div>
+    <div class="row">
+      <label>Class 4 Buses:</label>
+      <input id="aadt3" type="number" step="1" value="0">
+    </div>
+    <div class="row">
+      <label>Class 5 2-axle, 6-tire single-unit:</label>
+      <input id="aadt4" type="number" step="1" value="0">
+    </div>
+    <div class="row">
+      <label>Class 6-7 3-axle+ single-unit:</label>
+      <input id="aadt5" type="number" step="1" value="0">
+    </div>
+    <div class="row">
+      <label>Class 8 4-axle combination:</label>
+      <input id="aadt6" type="number" step="1" value="0">
+    </div>
+    <div class="row">
+      <label>Class 9-13 5-axle+ combination:</label>
+      <input id="aadt7" type="number" step="1" value="0">
+    </div>
+  </fieldset>
+
+  <!-- 2. Route & pavement type + truck factor source -->
+  <fieldset>
+    <legend>2. Route Group, Pavement Type & Truck Factor</legend>
+
+    <div class="row">
+      <label>Truck factor source:</label>
+      <select id="tfMode" onchange="toggleTFInputs()">
+        <option value="table">Use default table (by route & pavement)</option>
+        <option value="custom">User-defined truck factors</option>
+      </select>
+    </div>
+
+    <div class="row">
+      <label>Route group (for truck factor):</label>
+      <select id="routeGroup">
+        <option value="interstate">Urban / Rural Interstate routes</option>
+        <option value="other">Other routes</option>
+      </select>
+    </div>
+    <div class="row">
+      <label>Pavement type:</label>
+      <select id="pavementType">
+        <option value="flexible">Flexible</option>
+        <option value="rigid">Rigid</option>
+      </select>
+    </div>
+
+    <div id="customTFBlock" style="margin-top:8px; display:none;">
+      <div class="row">
+        <label>TF Class 1-2 (cars & motorcycles):</label>
+        <input id="tf1" type="number" step="0.0001" value="0.001">
+      </div>
+      <div class="row">
+        <label>TF Class 3 (pick-up, panel, van):</label>
+        <input id="tf2" type="number" step="0.0001" value="0.004">
+      </div>
+      <div class="row">
+        <label>TF Class 4 (buses):</label>
+        <input id="tf3" type="number" step="0.0001" value="0.300">
+      </div>
+      <div class="row">
+        <label>TF Class 5 (2-axle, 6-tire):</label>
+        <input id="tf4" type="number" step="0.0001" value="0.170">
+      </div>
+      <div class="row">
+        <label>TF Class 6-7 (3-axle+ single-unit):</label>
+        <input id="tf5" type="number" step="0.0001" value="0.700">
+      </div>
+      <div class="row">
+        <label>TF Class 8 (4-axle comb.):</label>
+        <input id="tf6" type="number" step="0.0001" value="0.700">
+      </div>
+      <div class="row">
+        <label>TF Class 9-13 (5-axle+ comb.):</label>
+        <input id="tf7" type="number" step="0.0001" value="1.100">
+      </div>
+    </div>
+  </fieldset>
+
+  <!-- 3. ESAL parameters -->
+  <fieldset>
+    <legend>3. ESAL Parameters</legend>
+    <div class="row">
+      <label>Annual growth rate r (%):</label>
+      <input id="growthRate" type="number" step="0.01" value="0">
+    </div>
+    <div class="row">
+      <label>Design period Y (years):</label>
+      <input id="designLife" type="number" step="1" value="20">
+    </div>
+    <div class="row">
+      <label>Directional distribution factor D:</label>
+      <input id="dirFactor" type="number" step="0.01" value="0.5">
+    </div>
+    <div class="row">
+      <label>Lane distribution factor L:</label>
+      <input id="laneFactor" type="number" step="0.01" value="0.9">
+    </div>
+    <button onclick="calculateESAL()">Calculate ESAL</button>
+    <div id="esalResult" class="result"></div>
+  </fieldset>
+
+  <!-- 4. SN Parameters -->
+  <fieldset>
+    <legend>4. SN Parameters (AASHTO 1993)</legend>
+
+    <div class="row">
+      <label>Pavement reliability:</label>
+      <select id="reliability" onchange="updateReliability()">
+        <option value="95">95%</option>
+        <option value="90">90%</option>
+        <option value="85">85%</option>
+        <option value="80">80%</option>
+      </select>
+    </div>
+    <div class="row">
+      <label>Z<sub>R</sub>:</label>
+      <input id="ZR" type="number" step="0.001" readonly>
+    </div>
+    <div class="row">
+      <label>S<sub>0</sub>:</label>
+      <input id="S0" type="number" step="0.01" readonly>
+    </div>
+
+    <div class="row">
+      <label>Initial serviceability P<sub>0</sub>:</label>
+      <input id="P0" type="number" step="0.01" value="4.2">
+    </div>
+    <div class="row">
+      <label>Terminal serviceability P<sub>t</sub>:</label>
+      <input id="Pt" type="number" step="0.01" value="2.5">
+    </div>
+    <div class="row">
+      <label>Subgrade resilient modulus M<sub>R</sub> (psi):</label>
+      <input id="MR" type="number" step="1" value="10000">
+    </div>
+    <div class="row">
+      <label>SN iteration tolerance:</label>
+      <input id="tol" type="number" step="0.000001" value="0.00001">
+    </div>
+    <button onclick="calculateSN()">Calculate SN (using ESAL above)</button>
+    <div id="snResult" class="result"></div>
+  </fieldset>
+
+<script>
+// ===============================
+// Bulk AADT paste
+// ===============================
+function fillAADTFromText() {
+  const text = document.getElementById('aadtBulk').value.trim();
+  if (!text) {
+    alert("Please paste 7 AADT values first.");
+    return;
+  }
+  // separate by
+  const parts = text.split(/[\s,]+/).filter(x => x.length > 0);
+  if (parts.length < 7) {
+    alert("Need at least 7 numbers, but got " + parts.length + ".");
+    return;
+  }
+  for (let i = 0; i < 7; i++) {
+    const val = parseFloat(parts[i]);
+    if (isNaN(val)) {
+      alert("Value " + (i+1) + " is not a valid number.");
+      return;
+    }
+    document.getElementById('aadt' + (i+1)).value = val;
+  }
+}
+
+// ===============================
+// Truck factor tables (default)
+// ===============================
+const truckFactors = {
+  interstate: {
+    flexible: [0.001, 0.004, 0.300, 0.170, 0.700, 0.700, 1.100],
+    rigid:    [0.001, 0.005, 0.300, 0.170, 1.000, 0.780, 1.780]
+  },
+  other: {
+    flexible: [0.001, 0.004, 0.300, 0.260, 1.000, 0.640, 1.200],
+    rigid:    [0.001, 0.004, 0.300, 0.260, 1.500, 0.800, 1.900]
+  }
+};
+
+// ===============================
+// Reliability level -> ZR, S0
+// ===============================
+const reliabilityLevels = {
+  "95": {ZR: -1.645, S0: 0.45},
+  "90": {ZR: -1.282, S0: 0.45},
+  "85": {ZR: -1.037, S0: 0.45},
+  "80": {ZR: -0.841, S0: 0.45}
+};
+
+function updateReliability() {
+  const rel = document.getElementById('reliability').value;
+  const vals = reliabilityLevels[rel];
+  document.getElementById('ZR').value = vals.ZR;
+  document.getElementById('S0').value = vals.S0;
+}
+
+// Truck factor source toggle
+function toggleTFInputs() {
+  const mode = document.getElementById('tfMode').value;
+  document.getElementById('customTFBlock').style.display =
+    (mode === 'custom') ? 'block' : 'none';
+}
+
+// initial reliability 95%
+updateReliability();
+
+let lastESAL = null;
+
+// ===============================
+// ESAL calculation
+// ===============================
+function calculateESAL() {
+  const aadt = [];
+  for (let i = 1; i <= 7; i++) {
+    const v = parseFloat(document.getElementById('aadt' + i).value) || 0;
+    aadt.push(v);
+  }
+
+  let TF = [];
+  const mode = document.getElementById('tfMode').value;
+  if (mode === 'custom') {
+    for (let i = 1; i <= 7; i++) {
+      const val = parseFloat(document.getElementById('tf' + i).value);
+      TF.push(isNaN(val) ? 0 : val);
+    }
+  } else {
+    const routeGroup = document.getElementById('routeGroup').value;
+    const pavementType = document.getElementById('pavementType').value;
+    TF = truckFactors[routeGroup][pavementType];
+  }
+
+  const r_percent = parseFloat(document.getElementById('growthRate').value) || 0;
+  const r = r_percent / 100.0;
+  const Y = parseFloat(document.getElementById('designLife').value) || 0;
+  const D = parseFloat(document.getElementById('dirFactor').value) || 0;
+  const L = parseFloat(document.getElementById('laneFactor').value) || 0;
+
+  let G;
+  if (Math.abs(r) < 1e-10) {
+    G = Y;
+  } else {
+    G = (Math.pow(1 + r, Y) - 1) / r;
+  }
+
+  let ESAL = 0;
+  for (let i = 0; i < 7; i++) {
+    ESAL += aadt[i] * TF[i] * G * D * L * 365.0;
+  }
+
+  lastESAL = ESAL;
+  document.getElementById('esalResult').innerText =
+    "ESAL = " + ESAL.toFixed(3);
+}
+
+// ===============================
+// SN calculation (bisection)
+// ===============================
+function calculateSN() {
+  if (!lastESAL || lastESAL <= 0) {
+    alert("Please calculate ESAL first.");
+    return;
+  }
+
+  const ZR = parseFloat(document.getElementById('ZR').value);
+  const S0 = parseFloat(document.getElementById('S0').value);
+  const P0 = parseFloat(document.getElementById('P0').value);
+  const Pt = parseFloat(document.getElementById('Pt').value);
+  const MR = parseFloat(document.getElementById('MR').value);
+  const tol = parseFloat(document.getElementById('tol').value) || 1e-5;
+
+  const deltaPSI = P0 - Pt;
+  const logESAL = Math.log10(lastESAL);
+
+  function f(SN) {
+    const term1 = ZR * S0;
+    const term2 = 9.36 * Math.log10(SN + 1.0) - 0.20;
+    const term3 = Math.log10(deltaPSI / (4.2 - 1.5)) /
+                  (0.40 + 1094.0 / Math.pow(SN + 1.0, 5.19));
+    const term4 = 2.32 * Math.log10(MR) - 8.07;
+    return term1 + term2 + term3 + term4 - logESAL;
+  }
+
+  let low = 0.1;
+  let high = 10.0;
+  let fLow = f(low);
+  let fHigh = f(high);
+
+  let expandCount = 0;
+  while (fLow * fHigh > 0 && expandCount < 20) {
+    high *= 2.0;
+    fHigh = f(high);
+    expandCount++;
+  }
+
+  if (fLow * fHigh > 0) {
+    alert("Cannot find valid SN bracket. Check inputs.");
+    return;
+  }
+
+  while ((high - low) > tol) {
+    const mid = 0.5 * (low + high);
+    const fMid = f(mid);
+    if (fLow * fMid <= 0) {
+      high = mid;
+      fHigh = fMid;
+    } else {
+      low = mid;
+      fLow = fMid;
+    }
+  }
+
+  const SN = 0.5 * (low + high);
+  document.getElementById('snResult').innerText =
+    "Required Structural Number SN ≈ " + SN.toFixed(5);
+}
+</script>
+</body>
+</html>
